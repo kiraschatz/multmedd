@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+
+{% block title %}3D-редактор — Миксель{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/three_d.css') }}">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="threed-editor">
+    <!-- Верхняя панель -->
+    <div class="threed-topbar">
+        <div class="threed-title">
+            <a href="{{ url_for('index') }}" class="threed-back" title="На главную">←</a>
+            <div>
+                <span class="threed-label">3D SPACE · ПР №13 (trimesh + Open3D + Three.js)</span>
+                <div class="scene-name-row">
+                    <h1>3D-редактор</h1>
+                    <input type="text" id="scene-name" value="Новая 3D-сцена" maxlength="80" title="Название сцены">
+                </div>
+            </div>
+        </div>
+
+        <div class="threed-actions">
+            <div class="scene-size-inputs" title="Размер 3D-сцены (единицы)">
+                <span>Сцена:</span>
+                <input type="number" id="scene-size-x" value="10" min="1" max="200" step="1" aria-label="Размер X">
+                <span>×</span>
+                <input type="number" id="scene-size-y" value="10" min="1" max="200" step="1" aria-label="Размер Y">
+                <span>×</span>
+                <input type="number" id="scene-size-z" value="10" min="1" max="200" step="1" aria-label="Размер Z">
+            </div>
+
+            <button class="t-button secondary" id="new-scene-btn" title="Создать новую пустую сцену заданного размера">Новая сцена</button>
+            <button class="t-button secondary" id="toggle-grid-btn" title="Показать/скрыть сетку">Сетка</button>
+            <button class="t-button secondary" id="toggle-bounds-btn" title="Показать/скрыть границы сцены">Границы</button>
+            <button class="t-button secondary" id="reset-camera-btn" title="Сбросить положение камеры">Камера</button>
+            <button class="t-button primary" id="download-glb-btn" title="Скачать сцену в формате GLB">Скачать GLB</button>
+        </div>
+    </div>
+
+    <!-- Рабочая область -->
+    <div class="threed-workspace">
+        <!-- Левая панель примитивов -->
+        <aside class="threed-toolbar">
+            <span class="panel-caption">ПРИМИТИВЫ</span>
+
+            <button class="prim-button" data-primitive="cube" title="Добавить куб">
+                <span>▣</span>
+                <small>Куб</small>
+            </button>
+            <button class="prim-button" data-primitive="sphere" title="Добавить сферу">
+                <span>●</span>
+                <small>Сфера</small>
+            </button>
+            <button class="prim-button" data-primitive="cylinder" title="Добавить цилиндр">
+                <span>⌭</span>
+                <small>Цилиндр</small>
+            </button>
+            <button class="prim-button" data-primitive="cone" title="Добавить конус">
+                <span>▲</span>
+                <small>Конус</small>
+            </button>
+            <button class="prim-button" data-primitive="torus" title="Добавить тор (бублик)">
+                <span>◎</span>
+                <small>Тор</small>
+            </button>
+        </aside>
+
+        <!-- Центральный 3D-вьюпорт -->
+        <section class="threed-viewport-area">
+            <div class="viewport-toolbar">
+                <span>3D-СЦЕНА (GLB)</span>
+                <div class="viewport-meta">
+                    <span id="scene-dims-label">10 × 10 × 10</span>
+                    <span id="objects-count-label">Объектов: 0</span>
+                </div>
+            </div>
+
+            <div class="viewport-container" id="viewport-container">
+                <div id="three-canvas-wrap"></div>
+                <div class="viewport-empty" id="viewport-empty">
+                    <strong>Сцена пуста</strong>
+                    <span>Выберите примитив слева (куб, сфера, цилиндр, конус или тор), чтобы добавить его в сцену.</span>
+                </div>
+            </div>
+
+            <div class="viewport-footer">
+                <span id="threed-status">Готов к работе</span>
+                <span>ЛКМ: вращение · ПКМ: сдвиг · Колёсико: масштаб · Клик по объекту: выбор</span>
+            </div>
+        </section>
+
+        <!-- Правая панель свойств -->
+        <aside class="threed-properties">
+            <div class="properties-heading">
+                <span class="panel-caption">ИНСПЕКТОР</span>
+                <span class="properties-symbol">◈</span>
+            </div>
+
+            <div class="property-section">
+                <h3>Объекты сцены</h3>
+                <div class="scene-objects-list" id="scene-objects-list">
+                    <p class="muted-hint">Пока нет объектов</p>
+                </div>
+            </div>
+
+            <div id="object-inspector" hidden>
+                <div class="property-section">
+                    <div class="inspector-title-row">
+                        <h3 id="selected-obj-title">Объект</h3>
+                        <button class="t-button danger-inline" id="delete-obj-btn" title="Удалить объект">Удалить</button>
+                    </div>
+                    <label for="obj-name">Название</label>
+                    <input type="text" id="obj-name" maxlength="60">
+                    <label for="obj-color">Цвет</label>
+                    <input type="color" id="obj-color" value="#8b83ff">
+                </div>
+
+                <div class="property-section" id="primitive-params-section">
+                    <h3>Размеры примитива</h3>
+                    <div id="primitive-params-fields"></div>
+                </div>
+
+                <div class="property-section">
+                    <h3>Позиция (X, Y, Z)</h3>
+                    <div class="three-cols">
+                        <div>
+                            <label for="pos-x">X</label>
+                            <input type="number" id="pos-x" step="0.1" value="0">
+                        </div>
+                        <div>
+                            <label for="pos-y">Y</label>
+                            <input type="number" id="pos-y" step="0.1" value="0">
+                        </div>
+                        <div>
+                            <label for="pos-z">Z</label>
+                            <input type="number" id="pos-z" step="0.1" value="0">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="property-section">
+                    <h3>Масштаб</h3>
+                    <label class="checkbox-row">
+                        <input type="checkbox" id="uniform-scale" checked>
+                        <span>Равномерное масштабирование</span>
+                    </label>
+                    <div class="three-cols">
+                        <div>
+                            <label for="scale-x">X</label>
+                            <input type="number" id="scale-x" step="0.1" min="0.05" max="50" value="1">
+                        </div>
+                        <div>
+                            <label for="scale-y">Y</label>
+                            <input type="number" id="scale-y" step="0.1" min="0.05" max="50" value="1">
+                        </div>
+                        <div>
+                            <label for="scale-z">Z</label>
+                            <input type="number" id="scale-z" step="0.1" min="0.05" max="50" value="1">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="property-section">
+                    <h3>Вращение (градусы)</h3>
+                    <div class="three-cols">
+                        <div>
+                            <label for="rot-x">X°</label>
+                            <input type="number" id="rot-x" step="5" min="-360" max="360" value="0">
+                        </div>
+                        <div>
+                            <label for="rot-y">Y°</label>
+                            <input type="number" id="rot-y" step="5" min="-360" max="360" value="0">
+                        </div>
+                        <div>
+                            <label for="rot-z">Z°</label>
+                            <input type="number" id="rot-z" step="5" min="-360" max="360" value="0">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="property-section">
+                    <h3>Проверка геометрии (Open3D)</h3>
+                    <div class="open3d-stats" id="open3d-stats"></div>
+                </div>
+            </div>
+        </aside>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/three_d.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,470 @@
+{% extends "base.html" %}
+
+{% block title %}Векторный редактор — Миксель{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/vector.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="vector-editor">
+
+    <!-- Верхняя панель -->
+    <div class="vector-topbar">
+        <div class="vector-title">
+            <a href="{{ url_for('index') }}" class="vector-back" title="На главную">←</a>
+            <div>
+                <span class="vector-label">SVG DESIGN · ПР №10</span>
+                <div class="project-name-row">
+                    <h1>Векторный редактор</h1>
+                    <input type="text" id="project-name" value="Новый проект" maxlength="80" title="Название проекта">
+                </div>
+            </div>
+        </div>
+
+        <div class="vector-actions">
+            <button class="v-button secondary" id="undo-btn" title="Отменить (Ctrl+Z)">↶</button>
+            <button class="v-button secondary" id="redo-btn" title="Повторить (Ctrl+Y)">↷</button>
+
+            <span class="topbar-sep"></span>
+
+            <button class="v-button secondary" id="zoom-out-btn" title="Уменьшить масштаб">−</button>
+            <button class="v-button secondary" id="zoom-reset-btn" title="Сбросить масштаб (100%)">100%</button>
+            <button class="v-button secondary" id="zoom-in-btn" title="Увеличить масштаб">+</button>
+            <button class="v-button secondary" id="grid-toggle-btn" title="Показать/скрыть сетку">Сетка</button>
+            <button class="v-button secondary" id="snap-toggle-btn" title="Привязка к сетке">Привязка</button>
+            <button class="v-button secondary" id="canvas-settings-btn" title="Размер и фон холста">Холст</button>
+
+            <span class="topbar-sep"></span>
+
+            <button class="v-button secondary" id="new-canvas-btn" title="Новый пустой холст (Ctrl+Alt+N)">Новый</button>
+            <button class="v-button secondary" id="save-btn" title="Сохранить проект на сервер (.vdraw)">Сохранить</button>
+            <button class="v-button secondary" id="load-btn" title="Открыть сохранённый проект или файл .vdraw">Проекты</button>
+            <button class="v-button secondary" id="import-btn" title="Импортировать SVG-файл">Импорт SVG</button>
+            <button class="v-button secondary" id="import-image-btn" title="Вставить растровое изображение в SVG">Картинка</button>
+            <button class="v-button secondary" id="trace-btn" title="Трассировка растрового изображения в вектор">Трассировка</button>
+            <button class="v-button primary" id="export-btn" title="Экспорт проекта в SVG, PNG, PDF или .vdraw">Экспорт</button>
+
+            <input type="file" id="svg-file-input" accept=".svg,image/svg+xml" hidden>
+            <input type="file" id="vdraw-file-input" accept=".vdraw,application/json" hidden>
+            <input type="file" id="image-file-input" accept="image/png,image/jpeg,image/webp,image/bmp" hidden>
+        </div>
+    </div>
+
+    <!-- Рабочая область -->
+    <div class="vector-workspace">
+
+        <!-- Левая панель инструментов -->
+        <aside class="vector-toolbar">
+            <span class="panel-caption">ИНСТРУМЕНТЫ</span>
+
+            <button class="tool-button active" data-tool="select" title="Выделение и трансформация (V)">
+                <span>↖</span>
+                <small>Выбор</small>
+            </button>
+
+            <button class="tool-button" data-tool="rect" title="Прямоугольник (R)">
+                <span>□</span>
+                <small>Квадрат</small>
+            </button>
+
+            <button class="tool-button" data-tool="ellipse" title="Эллипс (E)">
+                <span>○</span>
+                <small>Эллипс</small>
+            </button>
+
+            <button class="tool-button" data-tool="line" title="Линия (L)">
+                <span>／</span>
+                <small>Линия</small>
+            </button>
+
+            <button class="tool-button" data-tool="polyline" title="Ломаная по точкам (Y)">
+                <span>⟋</span>
+                <small>Ломаная</small>
+            </button>
+
+            <button class="tool-button" data-tool="freehand" title="Свободная кривая / карандаш (B)">
+                <span>⌁</span>
+                <small>Кривая</small>
+            </button>
+
+            <button class="tool-button" data-tool="polygon" title="Многоугольник (P)">
+                <span>⬡</span>
+                <small>Полигон</small>
+            </button>
+
+            <button class="tool-button" data-tool="star" title="Звезда (S)">
+                <span>☆</span>
+                <small>Звезда</small>
+            </button>
+
+            <button class="tool-button" data-tool="text" title="Обычный текст (T)">
+                <span>T</span>
+                <small>Текст</small>
+            </button>
+
+            <button class="tool-button" data-tool="text-path" title="Текст по кривой (W)">
+                <span>〰T</span>
+                <small>По кривой</small>
+            </button>
+
+            <button class="tool-button" data-tool="text-circle" title="Круговой текст (C)">
+                <span>◎</span>
+                <small>По кругу</small>
+            </button>
+        </aside>
+
+        <!-- Центральная рабочая область -->
+        <section class="vector-canvas-area">
+
+            <div class="canvas-toolbar">
+                <span>ХОЛСТ</span>
+                <div class="canvas-toolbar-meta">
+                    <span id="cursor-coords">X: 0, Y: 0</span>
+                    <span id="canvas-size">800 × 600 px</span>
+                    <span id="zoom-indicator">100%</span>
+                </div>
+            </div>
+
+            <div class="canvas-container" id="canvas-container">
+                <div class="canvas-stage" id="canvas-stage">
+                    <svg
+                        id="svg-canvas"
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 800 600"
+                        width="800"
+                        height="600"
+                    >
+                        <defs id="svg-defs"></defs>
+                        <rect
+                            id="canvas-background"
+                            x="0"
+                            y="0"
+                            width="800"
+                            height="600"
+                            fill="#ffffff"
+                            pointer-events="none"
+                        />
+                    </svg>
+                    <svg
+                        id="svg-overlay"
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 800 600"
+                        width="800"
+                        height="600"
+                        aria-hidden="true"
+                    ></svg>
+                </div>
+            </div>
+
+            <div class="canvas-footer">
+                <span id="editor-status">Готов к работе</span>
+                <span id="canvas-footer-hint">Shift: пропорции / 45° · Ctrl+G: группа · Del: удалить</span>
+            </div>
+
+        </section>
+
+        <!-- Правая панель свойств -->
+        <aside class="vector-properties">
+
+            <div class="properties-heading">
+                <span class="panel-caption">СВОЙСТВА</span>
+                <span class="properties-symbol">⚙</span>
+            </div>
+
+            <div class="property-section">
+                <h3>Объект</h3>
+                <p id="selected-object">Объект не выбран</p>
+                <div class="property-actions-grid">
+                    <button class="v-button secondary" id="duplicate-btn" title="Дублировать (Ctrl+D)">Дубль</button>
+                    <button class="v-button secondary" id="group-btn" title="Сгруппировать (Ctrl+G)">Группа</button>
+                    <button class="v-button secondary" id="ungroup-btn" title="Разгруппировать (Ctrl+Shift+G)">Разгрупп.</button>
+                    <button class="v-button delete-button-inline" id="delete-btn" title="Удалить (Del)">Удалить</button>
+                </div>
+            </div>
+
+            <div class="property-section">
+                <h3>Заливка и обводка</h3>
+
+                <label for="fill-mode">Тип заливки</label>
+                <select id="fill-mode">
+                    <option value="solid">Сплошная</option>
+                    <option value="none">Без заливки</option>
+                    <option value="linear">Линейный градиент</option>
+                    <option value="radial">Радиальный градиент</option>
+                    <option value="pattern">Паттерн</option>
+                </select>
+
+                <div id="solid-fill-controls">
+                    <label for="fill-color">Цвет заливки</label>
+                    <input type="color" id="fill-color" value="#8b83ff">
+                </div>
+
+                <div id="gradient-fill-controls" hidden>
+                    <div class="property-two-cols">
+                        <div>
+                            <label for="grad-color-1">Цвет 1</label>
+                            <input type="color" id="grad-color-1" value="#8b83ff">
+                        </div>
+                        <div>
+                            <label for="grad-color-2">Цвет 2</label>
+                            <input type="color" id="grad-color-2" value="#38bdf8">
+                        </div>
+                    </div>
+                    <div id="grad-angle-row" class="property-row">
+                        <label for="grad-angle">Угол °</label>
+                        <input type="number" id="grad-angle" value="45" min="0" max="360">
+                    </div>
+                </div>
+
+                <div id="pattern-fill-controls" hidden>
+                    <label for="pattern-type">Узор паттерна</label>
+                    <select id="pattern-type">
+                        <option value="dots">Точки</option>
+                        <option value="stripes">Полосы</option>
+                        <option value="diagonal">Диагональ</option>
+                        <option value="grid">Сетка</option>
+                        <option value="checker">Шахматка</option>
+                    </select>
+                    <div class="property-two-cols">
+                        <div>
+                            <label for="pattern-color">Цвет узора</label>
+                            <input type="color" id="pattern-color" value="#8b83ff">
+                        </div>
+                        <div>
+                            <label for="pattern-bg">Фон узора</label>
+                            <input type="color" id="pattern-bg" value="#1e293b">
+                        </div>
+                    </div>
+                    <div class="property-row">
+                        <label for="pattern-size">Шаг, px</label>
+                        <input type="number" id="pattern-size" value="16" min="6" max="80">
+                    </div>
+                </div>
+
+                <label for="stroke-color">Цвет обводки</label>
+                <input type="color" id="stroke-color" value="#29263d">
+
+                <div class="property-row">
+                    <label for="stroke-width">Толщина</label>
+                    <input type="number" id="stroke-width" value="2" min="0" max="50">
+                </div>
+
+                <label for="stroke-style">Стиль обводки</label>
+                <select id="stroke-style">
+                    <option value="solid">Сплошная</option>
+                    <option value="dashed">Штриховая</option>
+                    <option value="dotted">Точечная</option>
+                </select>
+
+                <div class="property-row">
+                    <label for="object-opacity">Прозр. %</label>
+                    <input type="number" id="object-opacity" value="100" min="0" max="100">
+                </div>
+            </div>
+
+            <div class="property-section" id="shape-section">
+                <h3>Параметры фигуры</h3>
+
+                <div class="property-row">
+                    <label for="corner-radius">Скругл.</label>
+                    <input type="number" id="corner-radius" value="0" min="0" max="200">
+                </div>
+
+                <div class="property-row">
+                    <label for="polygon-sides">Стороны</label>
+                    <input type="number" id="polygon-sides" value="6" min="3" max="24">
+                </div>
+
+                <div class="property-row">
+                    <label for="star-inner-ratio">Луч звезды</label>
+                    <input type="number" id="star-inner-ratio" value="0.45" min="0.15" max="0.9" step="0.05">
+                </div>
+            </div>
+
+            <div class="property-section" id="text-section">
+                <h3>Текст</h3>
+
+                <label for="text-content">Содержимое</label>
+                <input type="text" id="text-content" placeholder="Двойной клик или ввод">
+
+                <label for="text-font">Шрифт</label>
+                <select id="text-font">
+                    <option value="Arial">Arial</option>
+                    <option value="Verdana">Verdana</option>
+                    <option value="Georgia">Georgia</option>
+                    <option value="Times New Roman">Times New Roman</option>
+                    <option value="Courier New">Courier New</option>
+                    <option value="Impact">Impact</option>
+                </select>
+
+                <div class="property-row">
+                    <label for="text-size">Размер</label>
+                    <input type="number" id="text-size" min="6" max="300" value="28">
+                </div>
+
+                <label for="text-color">Цвет текста</label>
+                <input type="color" id="text-color" value="#1e293b">
+
+                <div class="property-actions-grid">
+                    <button class="v-button secondary" id="text-bold-btn" title="Жирный"><b>B</b></button>
+                    <button class="v-button secondary" id="text-italic-btn" title="Курсив"><i>I</i></button>
+                </div>
+
+                <div id="text-path-controls" hidden>
+                    <div class="property-row">
+                        <label for="text-path-offset">Смещение %</label>
+                        <input type="number" id="text-path-offset" value="50" min="0" max="100">
+                    </div>
+                    <div class="property-row" id="circle-radius-row" hidden>
+                        <label for="circle-text-radius">Радиус</label>
+                        <input type="number" id="circle-text-radius" value="100" min="20" max="400">
+                    </div>
+                </div>
+
+                <button class="v-button secondary" id="text-to-path-btn" title="Преобразовать выделенный текст в векторные контуры">
+                    Текст в контуры
+                </button>
+            </div>
+
+            <div class="property-section">
+                <h3>Геометрия и трансформация</h3>
+
+                <div class="property-two-cols">
+                    <div class="property-row compact">
+                        <label for="object-x">X</label>
+                        <input type="number" id="object-x" value="0">
+                    </div>
+                    <div class="property-row compact">
+                        <label for="object-y">Y</label>
+                        <input type="number" id="object-y" value="0">
+                    </div>
+                </div>
+
+                <div class="property-two-cols">
+                    <div class="property-row compact">
+                        <label for="object-width">Ш</label>
+                        <input type="number" id="object-width" value="0" min="1">
+                    </div>
+                    <div class="property-row compact">
+                        <label for="object-height">В</label>
+                        <input type="number" id="object-height" value="0" min="1">
+                    </div>
+                </div>
+
+                <div class="property-row">
+                    <label for="object-rotation">Поворот °</label>
+                    <input type="number" id="object-rotation" value="0" min="-360" max="360">
+                </div>
+
+                <div class="property-two-cols">
+                    <div class="property-row compact">
+                        <label for="object-skew-x" title="Наклон по X (°)">∠X</label>
+                        <input type="number" id="object-skew-x" value="0" min="-75" max="75">
+                    </div>
+                    <div class="property-row compact">
+                        <label for="object-skew-y" title="Наклон по Y (°)">∠Y</label>
+                        <input type="number" id="object-skew-y" value="0" min="-75" max="75">
+                    </div>
+                </div>
+
+                <div class="property-two-cols">
+                    <button class="v-button secondary" id="flip-horizontal-btn" title="Отразить по горизонтали">⇄ Гориз.</button>
+                    <button class="v-button secondary" id="flip-vertical-btn" title="Отразить по вертикали">⇅ Верт.</button>
+                </div>
+            </div>
+
+            <div class="property-section">
+                <h3>Выравнивание и порядок</h3>
+
+                <div class="align-grid">
+                    <button class="v-button secondary align-btn" data-align="left" title="По левому краю">◧</button>
+                    <button class="v-button secondary align-btn" data-align="center-x" title="По центру горизонтали">◫</button>
+                    <button class="v-button secondary align-btn" data-align="right" title="По правому краю">◨</button>
+                    <button class="v-button secondary align-btn" data-align="top" title="По верхнему краю">⬒</button>
+                    <button class="v-button secondary align-btn" data-align="center-y" title="По центру вертикали">⬓</button>
+                    <button class="v-button secondary align-btn" data-align="bottom" title="По нижнему краю">⬔</button>
+                </div>
+
+                <div class="zorder-grid">
+                    <button class="v-button secondary zorder-btn" data-zorder="front" title="На передний план">⤒</button>
+                    <button class="v-button secondary zorder-btn" data-zorder="forward" title="Поднять выше">↑</button>
+                    <button class="v-button secondary zorder-btn" data-zorder="backward" title="Опустить ниже">↓</button>
+                    <button class="v-button secondary zorder-btn" data-zorder="back" title="На задний план">⤓</button>
+                </div>
+            </div>
+
+            <div class="property-section" id="effects-section">
+                <h3>Фильтры и эффекты</h3>
+
+                <label for="effect-preset">Эффект</label>
+                <select id="effect-preset">
+                    <option value="blur">Размытие</option>
+                    <option value="shadow">Тень</option>
+                    <option value="outer-glow">Внешнее свечение</option>
+                    <option value="inner-glow">Внутреннее свечение</option>
+                    <option value="emboss">Рельеф</option>
+                    <option value="invert">Инверсия цветов</option>
+                    <option value="neon">Неон</option>
+                    <option value="chrome">Хром</option>
+                    <option value="smoke">Дым</option>
+                </select>
+
+                <div class="property-two-cols">
+                    <div>
+                        <label for="effect-color">Цвет свеч.</label>
+                        <input type="color" id="effect-color" value="#38bdf8">
+                    </div>
+                    <div>
+                        <label for="effect-intensity">Сила</label>
+                        <input type="number" id="effect-intensity" value="1" min="0.2" max="3" step="0.2">
+                    </div>
+                </div>
+
+                <div class="property-two-cols">
+                    <button class="v-button secondary" id="add-effect-btn" type="button">+ В цепочку</button>
+                    <button class="v-button secondary" id="clear-effects-btn" type="button">Сбросить</button>
+                </div>
+
+                <div class="effects-chain-list" id="effects-chain-list"></div>
+            </div>
+
+        </aside>
+    </div>
+
+    <!-- Нижняя панель слоёв -->
+    <section class="vector-layers">
+
+        <div class="layers-heading">
+            <div>
+                <span class="panel-caption">СТРУКТУРА ПРОЕКТА</span>
+                <h2>Слои</h2>
+            </div>
+
+            <button class="v-button secondary" id="add-layer-btn">
+                + Добавить слой
+            </button>
+        </div>
+
+        <div class="layers-list" id="layers-list"></div>
+
+    </section>
+
+    <!-- Модальные окна -->
+    <div class="v-modal-backdrop" id="v-modal" hidden>
+        <div class="v-modal">
+            <div class="v-modal-header">
+                <h2 id="v-modal-title">Диалог</h2>
+                <button class="v-button secondary" id="v-modal-close">✕</button>
+            </div>
+            <div class="v-modal-body" id="v-modal-body"></div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/svg_filters.js') }}"></script>
+<script src="{{ url_for('static', filename='js/vector.js') }}"></script>
+{% endblock %}

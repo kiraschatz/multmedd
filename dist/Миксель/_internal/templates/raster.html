@@ -1,0 +1,397 @@
+{% extends "base.html" %}
+
+{% block title %}Растровый редактор — Миксель{% endblock %}
+
+{% block content %}
+<section class="page-heading">
+    <a class="back-link" href="{{ url_for('index') }}">← Все редакторы</a>
+    <p class="eyebrow">PIXEL ART</p>
+    <h1>Растровая графика</h1>
+    <p>Загрузи изображение, выбери операцию и скачай результат.</p>
+</section>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+<div class="raster-message {{ category }}" role="alert">{{ message }}</div>
+{% endfor %}
+
+<section class="workspace-panel raster-upload-panel">
+    <div class="panel-heading">
+        <div><span class="eyebrow">ШАГ 01</span><h2>Загрузка изображения</h2></div>
+        <span class="panel-symbol">▧</span>
+    </div>
+    <form class="upload-form" action="{{ url_for('raster_upload') }}" method="post" enctype="multipart/form-data">
+        <label class="upload-area" for="image-file">
+            <span class="upload-icon">↑</span>
+            <strong>Выбери изображение</strong>
+            <span>PNG, JPG, WEBP, BMP или TIFF · до 20 МБ</span>
+        </label>
+        <input type="file" id="image-file" name="image"
+               accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff" required>
+        <p class="file-name" id="file-name">{{ source_name or 'Файл не выбран' }}</p>
+        <button class="raster-button" type="submit">Загрузить изображение</button>
+    </form>
+</section>
+
+<section class="preview-windows">
+    <div class="workspace-panel preview-panel">
+        <div class="panel-heading">
+            <div>
+                <span class="eyebrow">ОРИГИНАЛ</span>
+                <h2>Исходное изображение</h2>
+            </div>
+            <span class="preview-status">{{ 'Загружено' if image_id else 'Ожидание файла' }}</span>
+        </div>
+        <div class="preview-area">
+            {% if image_id %}
+                <img class="raster-preview"
+                     src="{{ url_for('raster_image', image_id=image_id, kind='source') }}"
+                     alt="Исходное изображение">
+            {% else %}
+                <div class="empty-preview">
+                    <span class="empty-preview-icon">▧</span>
+                    <strong>Здесь появится оригинал</strong>
+                    <span>Сначала выбери файл и загрузи его</span>
+                </div>
+            {% endif %}
+        </div>
+        {% if source_size %}
+            <p class="result-meta">
+                Размер: {{ source_size[0] }} × {{ source_size[1] }} px
+                {% if source_format %} · Формат: {{ source_format }}{% endif %}
+            </p>
+        {% endif %}
+    </div>
+
+    <div class="workspace-panel preview-panel">
+        <div class="panel-heading">
+            <div>
+                <span class="eyebrow">РЕЗУЛЬТАТ</span>
+                <h2>Обработанное изображение</h2>
+            </div>
+            <span class="preview-status">{{ 'Готово' if result_ready else 'Ожидание обработки' }}</span>
+        </div>
+        <div class="preview-area">
+            {% if result_ready %}
+                <img class="raster-preview"
+                     src="{{ url_for('raster_image', image_id=image_id, kind='result') }}"
+                     alt="Обработанное изображение">
+            {% else %}
+                <div class="empty-preview">
+                    <span class="empty-preview-icon">✦</span>
+                    <strong>Здесь появится результат</strong>
+                    <span>Выбери операцию ниже и нажми «Применить»</span>
+                </div>
+            {% endif %}
+        </div>
+        {% if result_ready %}
+            {% if result_size %}
+            <p class="result-meta">
+                Размер: {{ result_size[0] }} × {{ result_size[1] }} px
+                {% if result_format %} · Формат: {{ result_format }}{% endif %}
+            </p>
+            {% endif %}
+            <a class="raster-button download-button"
+               href="{{ url_for('raster_download', image_id=image_id) }}">
+                Скачать результат
+            </a>
+        {% endif %}
+    </div>
+</section>
+
+{% if image_id %}
+<section class="workspace-panel raster-tools">
+    <div class="panel-heading">
+        <div><span class="eyebrow">ШАГ 02</span><h2>Операция обработки</h2></div>
+    </div>
+
+    {% set data = form_data or {} %}
+    {% set selected = selected_operation or data.get('operation', 'negative') %}
+
+    <form action="{{ url_for('raster_apply') }}" method="post"
+          class="raster-form" enctype="multipart/form-data">
+        <input type="hidden" name="image_id" value="{{ image_id }}">
+
+        <label>Операция
+            <select name="operation" id="operation" required>
+                <optgroup label="Обработка цвета">
+                    <option value="negative" {% if selected == 'negative' %}selected{% endif %}>Негатив</option>
+                    <option value="sepia" {% if selected == 'sepia' %}selected{% endif %}>Сепия</option>
+                    <option value="grayscale" {% if selected == 'grayscale' %}selected{% endif %}>Чёрно-белое</option>
+                    <option value="channels" {% if selected == 'channels' %}selected{% endif %}>Замена RGB-каналов</option>
+                    <option value="channel_split" {% if selected == 'channel_split' %}selected{% endif %}>Извлечение RGB-канала (Pillow)</option>
+                    <option value="brightness_contrast" {% if selected == 'brightness_contrast' %}selected{% endif %}>Яркость и контраст (OpenCV)</option>
+                    <option value="rgb_balance" {% if selected == 'rgb_balance' %}selected{% endif %}>Баланс RGB (OpenCV)</option>
+                </optgroup>
+                <optgroup label="Геометрические преобразования">
+                    <option value="cv_resize" {% if selected == 'cv_resize' %}selected{% endif %}>Изменение размера (OpenCV)</option>
+                    <option value="thumbnail" {% if selected == 'thumbnail' %}selected{% endif %}>Миниатюра с сохранением пропорций (Pillow)</option>
+                    <option value="cv_crop" {% if selected == 'cv_crop' %}selected{% endif %}>Прямоугольная обрезка (OpenCV)</option>
+                    <option value="cv_crop_mask" {% if selected == 'cv_crop_mask' %}selected{% endif %}>Обрезка по маске (OpenCV)</option>
+                    <option value="cv_flip" {% if selected == 'cv_flip' %}selected{% endif %}>Отражение (OpenCV)</option>
+                    <option value="cv_rotate" {% if selected == 'cv_rotate' %}selected{% endif %}>Поворот (OpenCV)</option>
+                </optgroup>
+                <optgroup label="Эффекты и фильтры OpenCV">
+                    <option value="gaussian_noise" {% if selected == 'gaussian_noise' %}selected{% endif %}>Гауссовский шум</option>
+                    <option value="salt_pepper_noise" {% if selected == 'salt_pepper_noise' %}selected{% endif %}>Импульсный шум (соль и перец)</option>
+                    <option value="blur" {% if selected == 'blur' %}selected{% endif %}>Размытие</option>
+                </optgroup>
+            </select>
+        </label>
+
+        <label class="operation-field" data-for="channels" hidden>
+            Порядок RGB
+            <select name="channel_order">
+                <option value="BRG" {% if data.get('channel_order', 'BRG') == 'BRG' %}selected{% endif %}>BRG — поменять R и B</option>
+                <option value="RBG" {% if data.get('channel_order') == 'RBG' %}selected{% endif %}>RBG — поменять G и B</option>
+                <option value="GRB" {% if data.get('channel_order') == 'GRB' %}selected{% endif %}>GRB — поменять R и G</option>
+                <option value="BGR" {% if data.get('channel_order') == 'BGR' %}selected{% endif %}>BGR</option>
+                <option value="GBR" {% if data.get('channel_order') == 'GBR' %}selected{% endif %}>GBR</option>
+                <option value="RGB" {% if data.get('channel_order') == 'RGB' %}selected{% endif %}>RGB — исходный</option>
+            </select>
+        </label>
+
+        <label class="operation-field" data-for="channel_split" hidden>
+            Канал для извлечения
+            <select name="split_channel">
+                <option value="R" {% if data.get('split_channel', 'R') == 'R' %}selected{% endif %}>Красный канал (R)</option>
+                <option value="G" {% if data.get('split_channel') == 'G' %}selected{% endif %}>Зелёный канал (G)</option>
+                <option value="B" {% if data.get('split_channel') == 'B' %}selected{% endif %}>Синий канал (B)</option>
+            </select>
+        </label>
+
+        <div class="operation-field form-pair" data-for="thumbnail" hidden>
+            <label>Макс. ширина, px
+                <input type="number" name="thumb_width" min="1" max="10000" value="{{ data.get('thumb_width', '400') }}">
+            </label>
+            <label>Макс. высота, px
+                <input type="number" name="thumb_height" min="1" max="10000" value="{{ data.get('thumb_height', '400') }}">
+            </label>
+        </div>
+
+        <div class="operation-field form-pair" data-for="cv_resize" hidden>
+            <label>Ширина, px
+                <input type="number" name="width" min="1" max="10000" value="{{ data.get('width', '800') }}">
+            </label>
+            <label>Высота, px
+                <input type="number" name="height" min="1" max="10000" value="{{ data.get('height', '600') }}">
+            </label>
+            <label class="full-width">Метод интерполяции
+                <select name="interpolation">
+                    <option value="auto" {% if data.get('interpolation', 'auto') == 'auto' %}selected{% endif %}>Автоматически</option>
+                    <option value="nearest" {% if data.get('interpolation') == 'nearest' %}selected{% endif %}>Nearest — ближайший сосед</option>
+                    <option value="bilinear" {% if data.get('interpolation') == 'bilinear' %}selected{% endif %}>Bilinear — билинейная</option>
+                    <option value="bicubic" {% if data.get('interpolation') == 'bicubic' %}selected{% endif %}>Bicubic — бикубическая</option>
+                </select>
+            </label>
+        </div>
+
+        <div class="operation-field form-pair crop-fields" data-for="cv_crop" hidden>
+            <label>Координата X
+                <input type="number" name="x" min="0" value="{{ data.get('x', '0') }}">
+            </label>
+            <label>Координата Y
+                <input type="number" name="y" min="0" value="{{ data.get('y', '0') }}">
+            </label>
+            <label>Ширина области, px
+                <input type="number" name="crop_width" min="1" value="{{ data.get('crop_width', '400') }}">
+            </label>
+            <label>Высота области, px
+                <input type="number" name="crop_height" min="1" value="{{ data.get('crop_height', '300') }}">
+            </label>
+        </div>
+
+        <div class="operation-field" data-for="cv_crop_mask" hidden>
+            <label>Файл маски
+                <input type="file" name="mask" accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff">
+            </label>
+            <p class="field-help">
+                Маска должна иметь те же размеры, что и изображение, к которому применяется операция.
+                Светлые области маски останутся видимыми, тёмные станут прозрачными.
+            </p>
+        </div>
+
+        <label class="operation-field" data-for="cv_flip" hidden>
+            Направление отражения
+            <select name="direction">
+                <option value="horizontal" {% if data.get('direction', 'horizontal') == 'horizontal' %}selected{% endif %}>По горизонтали</option>
+                <option value="vertical" {% if data.get('direction') == 'vertical' %}selected{% endif %}>По вертикали</option>
+                <option value="both" {% if data.get('direction') == 'both' %}selected{% endif %}>По обеим осям</option>
+            </select>
+        </label>
+
+        <div class="operation-field" data-for="cv_rotate" hidden>
+            <label>Угол поворота (градусы)
+                <input type="number" name="angle" value="{{ data.get('angle', '90') }}" min="-360" max="360" step="any">
+            </label>
+            <p class="field-help">Если координаты центра не указаны, используется центр изображения.</p>
+            <div class="form-pair">
+                <label>Центр X (необязательно)
+                    <input type="number" name="center_x" step="any" value="{{ data.get('center_x', '') }}" placeholder="Центр по умолчанию">
+                </label>
+                <label>Центр Y (необязательно)
+                    <input type="number" name="center_y" step="any" value="{{ data.get('center_y', '') }}" placeholder="Центр по умолчанию">
+                </label>
+            </div>
+        </div>
+
+        <div class="operation-field" data-for="brightness_contrast" hidden>
+            <label>Яркость: от −100 до 100
+                <input type="number" name="brightness" min="-100" max="100" value="{{ data.get('brightness', '0') }}" step="1">
+            </label>
+            <label>Контраст: от 0 до 3
+                <input type="number" name="contrast" min="0" max="3" value="{{ data.get('contrast', '1') }}" step="0.1">
+            </label>
+        </div>
+
+        <div class="operation-field form-pair" data-for="rgb_balance" hidden>
+            <label>Красный (R): 0–3
+                <input type="number" name="red" min="0" max="3" value="{{ data.get('red', '1') }}" step="0.1">
+            </label>
+            <label>Зелёный (G): 0–3
+                <input type="number" name="green" min="0" max="3" value="{{ data.get('green', '1') }}" step="0.1">
+            </label>
+            <label>Синий (B): 0–3
+                <input type="number" name="blue" min="0" max="3" value="{{ data.get('blue', '1') }}" step="0.1">
+            </label>
+        </div>
+
+        <div class="operation-field" data-for="gaussian_noise" hidden>
+            <label>Среднее значение шума
+                <input type="number" name="noise_mean" min="-50" max="50" value="{{ data.get('noise_mean', '0') }}" step="1">
+            </label>
+            <label>Сила шума (σ): 0–100
+                <input type="number" name="noise_sigma" min="0" max="100" value="{{ data.get('noise_sigma', '20') }}" step="1">
+            </label>
+        </div>
+
+        <label class="operation-field" data-for="salt_pepper_noise" hidden>
+            Количество шума: 0–0.5
+            <input type="number" name="noise_amount" min="0" max="0.5" value="{{ data.get('noise_amount', '0.03') }}" step="0.01">
+        </label>
+
+        <div class="operation-field" data-for="blur" hidden>
+            <label>Тип размытия
+                <select name="blur_type">
+                    <option value="average" {% if data.get('blur_type') == 'average' %}selected{% endif %}>Среднее (Average)</option>
+                    <option value="gaussian" {% if data.get('blur_type', 'gaussian') == 'gaussian' %}selected{% endif %}>Гауссовское (Gaussian)</option>
+                    <option value="median" {% if data.get('blur_type') == 'median' %}selected{% endif %}>Медианное (Median)</option>
+                </select>
+            </label>
+            <label>Размер ядра (нечётное число)
+                <input type="number" name="kernel_size" min="1" max="99" step="2" value="{{ data.get('kernel_size', '5') }}">
+            </label>
+        </div>
+
+        <div class="form-pair output-options">
+            <label>Формат сохранения
+                <select name="output_format" id="output-format">
+                    <option value="PNG" {% if data.get('output_format', 'PNG') == 'PNG' %}selected{% endif %}>PNG</option>
+                    <option value="JPEG" {% if data.get('output_format') == 'JPEG' %}selected{% endif %}>JPEG</option>
+                    <option value="TIFF" {% if data.get('output_format') == 'TIFF' %}selected{% endif %}>TIFF</option>
+                </select>
+            </label>
+            <label id="jpeg-quality-field" {% if data.get('output_format') != 'JPEG' %}hidden{% endif %}>Качество JPEG: 1–100
+                <input type="number" name="jpeg_quality" min="1" max="100" value="{{ data.get('jpeg_quality', '90') }}">
+            </label>
+        </div>
+
+        <div class="raster-actions">
+            <button class="raster-button" type="submit" name="apply_to" value="original">
+                Применить к исходному
+            </button>
+            <button class="raster-button" type="submit" name="apply_to" value="current">
+                Применить к текущему
+            </button>
+        </div>
+        <p class="field-help">
+            «К исходному» начинает обработку заново. «К текущему» применяет операцию к последнему результату.
+        </p>
+    </form>
+</section>
+{% endif %}
+
+{% if histogram_ready or result_ready %}
+<section class="workspace-panel histogram-panel">
+    <div class="panel-heading">
+        <div>
+            <span class="eyebrow">АНАЛИЗ</span>
+            <h2>{{ 'Гистограмма результата' if result_ready else 'Гистограмма исходного изображения' }}</h2>
+        </div>
+    </div>
+    <img class="histogram-image"
+         src="{{ url_for('raster_image', image_id=image_id, kind='histogram') }}"
+         alt="Гистограмма изображения">
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const operationSelect = document.getElementById('operation');
+
+    if (operationSelect) {
+        const fields = document.querySelectorAll('.operation-field');
+
+        function updateOperationFields() {
+            fields.forEach((field) => {
+                const isHidden = field.dataset.for !== operationSelect.value;
+                field.hidden = isHidden;
+                field.querySelectorAll('input, select, textarea').forEach((el) => {
+                    el.disabled = isHidden;
+                });
+            });
+        }
+
+        operationSelect.addEventListener('change', updateOperationFields);
+        updateOperationFields();
+    }
+
+    const fileInput = document.getElementById('image-file');
+    const uploadArea = document.querySelector('.upload-area');
+    if (fileInput) {
+        fileInput.addEventListener('change', () => {
+            document.getElementById('file-name').textContent =
+                fileInput.files[0]?.name || 'Файл не выбран';
+        });
+    }
+    if (uploadArea && fileInput) {
+        ['dragenter', 'dragover'].forEach((ev) => {
+            uploadArea.addEventListener(ev, (e) => {
+                e.preventDefault();
+                uploadArea.style.borderColor = '#8b83ff';
+            });
+        });
+        ['dragleave', 'drop'].forEach((ev) => {
+            uploadArea.addEventListener(ev, (e) => {
+                e.preventDefault();
+                uploadArea.style.borderColor = '';
+            });
+        });
+        uploadArea.addEventListener('drop', (e) => {
+            const files = e.dataTransfer?.files;
+            if (files && files.length) {
+                fileInput.files = files;
+                fileInput.dispatchEvent(new Event('change'));
+            }
+        });
+    }
+
+    const outputFormat = document.getElementById('output-format');
+    const jpegQualityField = document.getElementById('jpeg-quality-field');
+
+    function updateJpegQualityField() {
+        if (outputFormat && jpegQualityField) {
+            const isHidden = outputFormat.value !== 'JPEG';
+            jpegQualityField.hidden = isHidden;
+            jpegQualityField.querySelectorAll('input').forEach((el) => {
+                el.disabled = isHidden;
+            });
+        }
+    }
+
+    if (outputFormat) {
+        outputFormat.addEventListener('change', updateJpegQualityField);
+        updateJpegQualityField();
+    }
+</script>
+{% endblock %}

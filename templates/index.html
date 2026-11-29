@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Главная — Миксель{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="hero-label"><span class="status-dot"></span> Онлайн-редактор</div>
+    <h1>Твори. Изменяй.<br><span>Создавай новое.</span></h1>
+    <p class="hero-description">
+        Выбери подходящий инструмент и начни работу с графикой
+        в удобном онлайн-пространстве.
+    </p>
+</section>
+
+<section class="editors-section">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">ИНСТРУМЕНТЫ</p>
+            <h2>Выбери редактор</h2>
+        </div>
+        <span class="section-note">3 модуля</span>
+    </div>
+
+    <div class="editor-grid">
+        <a class="editor-card raster-card" href="{{ url_for('raster') }}">
+            <div class="card-top">
+                <span class="editor-icon">▧</span>
+                <span class="card-arrow">↗</span>
+            </div>
+            <div>
+                <span class="card-category">PIXEL ART</span>
+                <h3>Растровая графика</h3>
+                <p>Редактируй изображения, меняй цвета, размеры и применяй эффекты.</p>
+            </div>
+            <span class="card-link">Открыть редактор <span>→</span></span>
+        </a>
+
+        <a class="editor-card vector-card" href="{{ url_for('vector') }}">
+            <div class="card-top">
+                <span class="editor-icon">◇</span>
+                <span class="card-arrow">↗</span>
+            </div>
+            <div>
+                <span class="card-category">SVG DESIGN</span>
+                <h3>Векторная графика</h3>
+                <p>Создавай фигуры, работай с линиями, формами и векторными объектами.</p>
+            </div>
+            <span class="card-link">Открыть редактор <span>→</span></span>
+        </a>
+
+        <a class="editor-card three-d-card" href="{{ url_for('three_d') }}">
+            <div class="card-top">
+                <span class="editor-icon">◈</span>
+                <span class="card-arrow">↗</span>
+            </div>
+            <div>
+                <span class="card-category">3D SPACE</span>
+                <h3>3D-графика</h3>
+                <p>Работай с трёхмерными объектами, формами и пространством.</p>
+            </div>
+            <span class="card-link">Открыть редактор <span>→</span></span>
+        </a>
+    </div>
+</section>
+{% endblock %}

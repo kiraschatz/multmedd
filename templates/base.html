@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Миксель{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <header class="site-header">
+        <div class="container header-inner">
+            <a class="logo" href="{{ url_for('index') }}">
+                <span class="logo-mark">М</span>
+                <span>Миксель</span>
+            </a>
+
+            <nav class="main-nav" aria-label="Основная навигация">
+                <a href="{{ url_for('index') }}"
+                   class="{% if request.endpoint == 'index' %}active{% endif %}">Главная</a>
+                <a href="{{ url_for('raster') }}"
+                   class="{% if request.endpoint == 'raster' %}active{% endif %}">Растр</a>
+                <a href="{{ url_for('vector') }}"
+                   class="{% if request.endpoint == 'vector' %}active{% endif %}">Вектор</a>
+                <a href="{{ url_for('three_d') }}"
+                   class="{% if request.endpoint == 'three_d' %}active{% endif %}">3D</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container page-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <span>Миксель</span>
+            <span>Пространство для творчества</span>
+        </div>
+    </footer>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>
